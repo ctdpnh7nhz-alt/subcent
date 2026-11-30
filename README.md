@@ -106,6 +106,14 @@ $ subcent audit --db .subcent_audit.db -n 20
 +----------------------------+----------+--------+-------------------+---------------------------------------------------------+
 ```
 
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Audit table rendered, database not created yet, no rows, or help requested. |
+| `1` | The audit database exists but could not be read (for example a corrupt file). The error is printed to stderr without a traceback. |
+| `2` | Invalid arguments, including a non-positive `-n/--limit`; argparse prints the reason. |
+
 ## Roadmap
 
 1. **v0.1 — Local SQLite Guardrails (Current):** Zero-dependency decorator (`@guard.protect`), deterministic per-tx and daily UTC budgets, merchant whitelisting, mandatory semantic rationale, and local CLI audit table viewer.
