@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import inspect
+import math
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -191,18 +192,20 @@ class Subcent:
         arguments = bound.arguments
 
         raw_amount = arguments.get("amount", None)
-        if (
-            raw_amount is None
-            or isinstance(raw_amount, bool)
-            or not isinstance(raw_amount, (int, float))
-            or float(raw_amount) <= 0
-        ):
-            reason = f"Invalid 'amount': expected a positive number, got {raw_amount!r}."
+        numeric_amount: Optional[float] = None
+        if isinstance(raw_amount, (int, float)) and not isinstance(raw_amount, bool):
+            try:
+                numeric_amount = float(raw_amount)
+            except OverflowError:
+                numeric_amount = None
+
+        if numeric_amount is None or not math.isfinite(numeric_amount) or numeric_amount <= 0:
+            reason = f"Invalid 'amount': expected a finite positive number, got {raw_amount!r}."
             recipient = str(arguments.get("recipient", "unknown") or "unknown")
             self._log_event(timestamp, 0.0, recipient, "", STATUS_BLOCKED, reason)
             raise ValueError(reason)
 
-        amount = float(raw_amount)
+        amount = numeric_amount
         recipient = str(arguments.get("recipient", "unknown") or "unknown")
         raw_rationale = arguments.get("rationale", "")
         rationale = "" if raw_rationale is None else str(raw_rationale)
