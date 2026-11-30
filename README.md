@@ -33,10 +33,12 @@ guard = Subcent(
     require_rationale=True,
 )
 
+
 @guard.protect
 def execute_payment(amount: float, recipient: str, rationale: str) -> dict:
     # Call Stripe Agent Toolkit or payment gateway here
     return {"status": "paid", "amount": amount, "recipient": recipient}
+
 
 # 1. Approved transaction
 res = execute_payment(
@@ -69,10 +71,12 @@ guard = Subcent(
     allowed_merchants=["x402.coinbase.com"],
 )
 
+
 @guard.protect
 async def x402_micropayment(amount: float, recipient: str, rationale: str) -> str:
     await asyncio.sleep(0.01)
     return f"Settled ${amount:.2f} to {recipient}"
+
 
 async def main() -> None:
     receipt = await x402_micropayment(
@@ -81,6 +85,7 @@ async def main() -> None:
         rationale="Unlock paywalled financial filing dataset",
     )
     print(receipt)
+
 
 asyncio.run(main())
 ```

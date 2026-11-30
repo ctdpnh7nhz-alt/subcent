@@ -1,0 +1,122 @@
+name: CI
+
+# L3 remote enforcement layer. These job names are the required status checks
+# referenced by .github/scripts/apply_branch_protection.sh and by the agent
+# instructions. Keep them in sync.
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  # Runtime tests must pass with ZERO installed dependencies: Subcent is
+  # standard-library only by design, so this job installs nothing but the package.
+  unittest:
+    name: unittest (python ${{ matrix.python-version }})
+    # Pinned: setup-python has no Python 3.9 build for the ubuntu-26.04 runner image,
+    # but ubuntu-24.04 still ships one. Keep all matrix versions on the same image.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package (no dev extras, no runtime deps)
+        run: python -m pip install --no-deps .
+      - name: Assert zero runtime dependencies
+        run: |
+          python - <<'PY'
+          from importlib.metadata import requires
+
+          reqs = [r for r in (requires("subcent-si") or []) if "extra" not in r]
+          assert not reqs, f"runtime dependencies must be empty, got {reqs}"
+          print("OK: runtime dependencies are empty")
+          PY
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+  lint:
+    name: ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  typecheck:
+    name: mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+      - run: mypy
+
+  build:
+    name: build sdist + wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+
+  # Golden path: a guard configured entirely with defaults must write audit rows
+  # that `subcent audit` (also fully defaulted) can read back. This is what
+  # caught the ".Subcent_audit.db" vs ".subcent_audit.db" divergence.
+  audit-selfcheck:
+    name: audit golden path
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install package (no dev extras)
+        run: python -m pip install --no-deps .
+      - name: Exercise guard + CLI with defaults only
+        working-directory: /tmp
+        run: |
+          python - <<'PY'
+          import subprocess
+
+          from subcent import SpendLimitExceeded, Subcent
+
+
+          @Subcent(max_per_tx=5.0, daily_budget=25.0).protect
+          def pay(amount: float, recipient: str, rationale: str) -> str:
+              return f"paid:{amount}"
+
+
+          print(pay(1.50, "api.perplexity.ai", "Fetch market research"))
+          try:
+              pay(12.00, "stripe.com", "Upgrade compute tier")
+          except SpendLimitExceeded as err:
+              print(f"blocked as expected: {err}")
+
+          out = subprocess.run(
+              ["subcent", "audit", "-n", "20"], capture_output=True, text=True, check=True
+          ).stdout
+          print(out)
+          assert "APPROVED" in out and "BLOCKED" in out, "default DB path is broken"
+          PY

@@ -22,8 +22,34 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 
+[project.optional-dependencies]
+# Development-only tooling. The runtime `dependencies` list above MUST stay empty:
+# Subcent ships zero runtime dependencies by design. CI/lint/type tools live here only.
+dev = [
+    "ruff>=0.6",
+    # mypy 2.x dropped the ability to target Python 3.9, our minimum supported version,
+    # so stay on the 1.x line while requires-python allows 3.9.
+    "mypy>=1.8,<2",
+]
+
 [project.scripts]
 subcent = "subcent.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["subcent"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py39"
+src = ["subcent", "tests"]
+
+[tool.ruff.lint]
+# Deterministic, low-noise rule set: pycodestyle (errors only), pyflakes, isort.
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.9"
+files = ["subcent", "tests"]
+strict = true
+warn_unreachable = true
+

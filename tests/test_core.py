@@ -7,7 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from subcent import Subcent, SpendLimitExceeded
+from subcent import SpendLimitExceeded, Subcent
 
 
 class TestSubcentCore(unittest.IsolatedAsyncioTestCase):
@@ -20,7 +20,7 @@ class TestSubcentCore(unittest.IsolatedAsyncioTestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
-    def _fetch_logs(self) -> list[tuple]:
+    def _fetch_logs(self) -> list[tuple[float, str, str, str, str]]:
         with sqlite3.connect(self.db_path) as conn:
             return conn.execute(
                 "SELECT amount, recipient, rationale, status, reason FROM audit_logs ORDER BY id ASC"

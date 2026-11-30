@@ -54,21 +54,12 @@ def _run_audit(db_path: str, limit: int) -> int:
             detail_str = str(rationale) if rationale else "OK"
         else:
             detail_str = f"{reason}" + (f" (rationale: {rationale})" if rationale else "")
-        formatted_rows.append(
-            (ts_str, status_str, amount_str, recipient_str, _truncate(detail_str, 55))
-        )
+        formatted_rows.append((ts_str, status_str, amount_str, recipient_str, _truncate(detail_str, 55)))
 
-    col_widths = [
-        max(len(headers[i]), *(len(r[i]) for r in formatted_rows))
-        for i in range(len(headers))
-    ]
+    col_widths = [max(len(headers[i]), *(len(r[i]) for r in formatted_rows)) for i in range(len(headers))]
 
     sep = "+-" + "-+-".join("-" * w for w in col_widths) + "-+"
-    header_line = (
-        "| "
-        + " | ".join(headers[i].ljust(col_widths[i]) for i in range(len(headers)))
-        + " |"
-    )
+    header_line = "| " + " | ".join(headers[i].ljust(col_widths[i]) for i in range(len(headers))) + " |"
 
     print(sep)
     print(header_line)
