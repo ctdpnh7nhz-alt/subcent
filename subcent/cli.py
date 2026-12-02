@@ -1,4 +1,12 @@
-"""Command-line interface for inspecting Subcent semantic audit logs."""
+"""Command-line interface for inspecting Subcent semantic audit logs.
+
+Exit codes (stable and documented):
+  0  ok - audit rendered rows, the database is absent or empty, or help was
+         printed for a missing subcommand.
+  1  error - a SQLite failure while reading the audit database.
+  2  error - argparse rejected an argument (non-integer, non-positive limit,
+         or a required argument that was omitted).
+"""
 
 from __future__ import annotations
 
@@ -13,6 +21,16 @@ def _truncate(text: str, width: int) -> str:
     if len(text) <= width:
         return text
     return text[: max(0, width - 3)] + "..."
+
+
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"'{value}' is not an integer") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError(f"'{value}' must be a positive integer")
+    return number
 
 
 def _run_audit(db_path: str, limit: int) -> int:
@@ -97,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser.add_argument(
         "-n",
         "--limit",
-        type=int,
+        type=_positive_int,
         default=20,
         help="Maximum number of recent log records to display (default: 20).",
     )
